@@ -1,98 +1,183 @@
-import { Image } from 'expo-image';
-import { Platform, StyleSheet } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import * as Haptics from 'expo-haptics';
+import { useCallback, useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withSequence,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
 
-import { HelloWave } from '@/components/hello-wave';
-import ParallaxScrollView from '@/components/parallax-scroll-view';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { Link } from 'expo-router';
 
 export default function HomeScreen() {
-  return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#A1CEDC', dark: '#1D3D47' }}
-      headerImage={
-        <Image
-          source={require('@/assets/images/partial-react-logo.png')}
-          style={styles.reactLogo}
-        />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText type="title">Welcome!</ThemedText>
-        <HelloWave />
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 1: Try it</ThemedText>
-        <ThemedText>
-          Edit <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText> to see changes.
-          Press{' '}
-          <ThemedText type="defaultSemiBold">
-            {Platform.select({
-              ios: 'cmd + d',
-              android: 'cmd + m',
-              web: 'F12',
-            })}
-          </ThemedText>{' '}
-          to open developer tools.
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <Link href="/modal">
-          <Link.Trigger>
-            <ThemedText type="subtitle">Step 2: Explore</ThemedText>
-          </Link.Trigger>
-          <Link.Preview />
-          <Link.Menu>
-            <Link.MenuAction title="Action" icon="cube" onPress={() => alert('Action pressed')} />
-            <Link.MenuAction
-              title="Share"
-              icon="square.and.arrow.up"
-              onPress={() => alert('Share pressed')}
-            />
-            <Link.Menu title="More" icon="ellipsis">
-              <Link.MenuAction
-                title="Delete"
-                icon="trash"
-                destructive
-                onPress={() => alert('Delete pressed')}
-              />
-            </Link.Menu>
-          </Link.Menu>
-        </Link>
+  const [count, setCount] = useState(0);
 
-        <ThemedText>
-          {`Tap the Explore tab to learn more about what's included in this starter app.`}
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 3: Get a fresh start</ThemedText>
-        <ThemedText>
-          {`When you're ready, run `}
-          <ThemedText type="defaultSemiBold">npm run reset-project</ThemedText> to get a fresh{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> directory. This will move the current{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> to{' '}
-          <ThemedText type="defaultSemiBold">app-example</ThemedText>.
-        </ThemedText>
-      </ThemedView>
-    </ParallaxScrollView>
+  // Animation values
+  const scale = useSharedValue(1);
+  const resetRotation = useSharedValue(0);
+
+  const animatedCircleStyle = useAnimatedStyle(() => {
+    return {
+      transform: [{ scale: scale.value }],
+    };
+  });
+
+  const animatedResetStyle = useAnimatedStyle(() => {
+    return {
+      transform: [{ rotate: `${resetRotation.value}deg` }],
+    };
+  });
+
+  const increment = useCallback(() => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
+    setCount((prev) => prev + 1);
+
+    // Pulse animation
+    scale.value = withSequence(
+      withTiming(0.9, { duration: 50 }),
+      withSpring(1, { damping: 10, stiffness: 400 })
+    );
+  }, []);
+
+  const reset = useCallback(() => {
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+    setCount(0);
+
+    // Spin animation
+    resetRotation.value = withSequence(
+      withTiming(resetRotation.value - 10, { duration: 50 }),
+      withSpring(resetRotation.value + 360, { damping: 12, stiffness: 200 })
+    );
+  }, []);
+
+  return (
+    <ThemedView style={styles.container}>
+      {/* Header */}
+      <View style={styles.header}>
+        <ThemedText type="title" style={styles.title}>Tasbeeh</ThemedText>
+        <Pressable 
+          onPress={reset} 
+          style={({ pressed }) => [
+            styles.resetButton,
+            pressed && styles.resetButtonPressed
+          ]}
+        >
+          <Animated.View style={animatedResetStyle}>
+            <Ionicons name="refresh" size={24} color="#FF6B6B" />
+          </Animated.View>
+        </Pressable>
+      </View>
+
+      {/* Main Counter Area */}
+      <Pressable 
+        style={styles.counterArea} 
+        onPress={increment}
+        android_ripple={{ color: 'rgba(74, 175, 80, 0.1)' }}
+      >
+        <Animated.View style={[styles.circleOuter, animatedCircleStyle]}>
+          <View style={styles.circleInner}>
+            <ThemedText style={styles.countText}>{count}</ThemedText>
+            <ThemedText style={styles.totalText}>Total Count</ThemedText>
+          </View>
+        </Animated.View>
+
+        <View style={styles.tapInstruction}>
+          <Ionicons name="finger-print-outline" size={24} color="#4CAF50" style={{ opacity: 0.8 }} />
+          <ThemedText style={styles.instructionText}>Tap the circle to count</ThemedText>
+        </View>
+      </Pressable>
+    </ThemedView>
   );
 }
 
 const styles = StyleSheet.create({
-  titleContainer: {
+  container: {
+    flex: 1,
+  },
+  header: {
     flexDirection: 'row',
+    justifyContent: 'space-between',
     alignItems: 'center',
-    gap: 8,
+    paddingHorizontal: 28,
+    paddingTop: 80,
+    paddingBottom: 20,
   },
-  stepContainer: {
-    gap: 8,
-    marginBottom: 8,
+  title: {
+    fontSize: 34,
+    lineHeight: 40,
+    fontWeight: 'bold',
+    letterSpacing: 0.5,
   },
-  reactLogo: {
-    height: 178,
-    width: 290,
-    bottom: 0,
-    left: 0,
+  resetButton: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: 'rgba(255, 107, 107, 0.1)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  resetButtonPressed: {
+    backgroundColor: 'rgba(255, 107, 107, 0.2)',
+  },
+  counterArea: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    width: '100%',
+  },
+  circleOuter: {
+    width: 320,
+    height: 320,
+    borderRadius: 160,
+    backgroundColor: 'rgba(74, 175, 80, 0.1)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 40,
+  },
+  circleInner: {
+    width: 280,
+    height: 280,
+    borderRadius: 140,
+    backgroundColor: '#4CAF50',
+    justifyContent: 'center',
+    alignItems: 'center',
+    shadowColor: '#4CAF50',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.4,
+    shadowRadius: 20,
+    elevation: 15,
+  },
+  countText: {
+    fontSize: 96,
+    lineHeight: 110,
+    fontWeight: 'bold',
+    color: '#FFFFFF',
+    letterSpacing: -2,
+  },
+  totalText: {
+    fontSize: 16,
+    color: 'rgba(255,255,255,0.8)',
+    textTransform: 'uppercase',
+    letterSpacing: 2,
+    marginTop: 8,
+    fontWeight: '600',
+  },
+  tapInstruction: {
+    flexDirection: 'column',
+    alignItems: 'center',
+    gap: 12,
     position: 'absolute',
+    bottom: 80,
+  },
+  instructionText: {
+    fontSize: 16,
+    opacity: 0.6,
+    fontWeight: '500',
+    textTransform: 'uppercase',
+    letterSpacing: 1,
   },
 });
